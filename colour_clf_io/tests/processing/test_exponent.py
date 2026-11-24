@@ -7,9 +7,13 @@ __maintainer__ = "Colour Developers"
 __email__ = "colour-developers@colour-science.org"
 __status__ = "Production"
 
+from types import ModuleType
+
 import numpy as np
+import pytest
 
 from colour_clf_io.tests.processing.test_common import (
+    assert_backend_consistency,
     assert_ocio_consistency,
     rgb_sample_iter,
 )
@@ -203,3 +207,35 @@ class TestExponent:
         </Exponent>
         """
         assert_snippet_consistency(example)
+
+    @pytest.mark.parametrize(
+        "style",
+        [
+            "basicFwd",
+            "basicRev",
+            "basicMirrorFwd",
+            "basicMirrorRev",
+            "basicPassThruFwd",
+            "basicPassThruRev",
+            "monCurveFwd",
+            "monCurveRev",
+            "monCurveMirrorFwd",
+            "monCurveMirrorRev",
+        ],
+    )
+    @pytest.mark.parametrize("channel", ["", 'channel="G"'])
+    def test_array_api(self, xp: ModuleType, style: str, channel: str) -> None:
+        """
+        Test that the execution is consistent across array backends.
+        """
+
+        offset = 'offset="0.16"' if style.startswith("monCurve") else ""
+        example = f"""
+        <Exponent inBitDepth="10i" outBitDepth="10i" style="{style}">
+            <ExponentParams exponent="3.0" {offset} {channel}/>
+        </Exponent>
+        """
+        # The gradient of *basicMirrorRev* is NaN at 0 in *Colour*.
+        assert_backend_consistency(
+            example, xp, check_edge_gradient=style != "basicMirrorRev"
+        )
