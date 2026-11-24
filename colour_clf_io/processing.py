@@ -610,11 +610,11 @@ def apply_log_internal(  # noqa: PLR0911
         case clf.LogStyle.LOG_10:
             return logarithmic_function_basic(np.maximum(value, FLT_MIN), "log10")
         case clf.LogStyle.ANTI_LOG_10:
-            return logarithmic_function_basic(np.maximum(value, FLT_MIN), "antiLog10")
+            return logarithmic_function_basic(value, "antiLog10")
         case clf.LogStyle.LOG_2:
             return logarithmic_function_basic(np.maximum(value, FLT_MIN), "log2")
         case clf.LogStyle.ANTI_LOG_2:
-            return logarithmic_function_basic(np.maximum(value, FLT_MIN), "antiLog2")
+            return logarithmic_function_basic(value, "antiLog2")
         case clf.LogStyle.LIN_TO_LOG:
             return logarithmic_function_quasilog(
                 value,

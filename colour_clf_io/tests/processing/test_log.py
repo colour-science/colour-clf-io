@@ -8,6 +8,7 @@ __email__ = "colour-developers@colour-science.org"
 __status__ = "Production"
 
 import numpy as np
+import pytest
 
 from colour_clf_io.tests.processing.test_common import (
     assert_ocio_consistency,
@@ -202,3 +203,15 @@ class TestLog:
         </Log>
         """
         assert_ocio_consistency(np.array([0.18, 0.45, 0.83]), example)
+
+    @pytest.mark.parametrize("style", ["antiLog10", "antiLog2"])
+    def test_ocio_consistency_anti_log_negative_values(self, style: str) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = f"""
+        <Log inBitDepth="16f" outBitDepth="16f" style="{style}">
+        </Log>
+        """
+        assert_ocio_consistency(np.array([-1.0, -0.5, -0.1]), example)
