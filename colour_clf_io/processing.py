@@ -911,8 +911,31 @@ class Exponent(CLFNode):
 
 
 def asc_cdl_luma(value: NDArrayFloat) -> NDArrayFloat:
-    weights = [0.2126, 0.7152, 0.0722]
-    return np.sum(weights * value, axis=-1, keepdims=True)
+    xp = array_namespace(value)
+
+    weights = xp_as_float_array([0.2126, 0.7152, 0.0722], xp=xp, like=value)
+    return xp.sum(weights * value, axis=-1, keepdims=True)
+
+
+def asc_cdl_power(
+    value: NDArrayFloat, power: NDArrayFloat, pass_negative: bool
+) -> NDArrayFloat:
+    """
+    Raise the value to the given power. Negative values are passed through if
+    *pass_negative* is set, otherwise the value must be clamped to be non-negative.
+
+    The base is replaced where the power is not used: its derivative is not finite
+    there and would yield NaN gradients.
+    """
+    xp = array_namespace(value)
+
+    if pass_negative:
+        used = value > 0
+        return xp.where(used, xp.where(used, value, 1.0) ** power, value)
+
+    zero = value <= 0
+    at_zero = xp.zeros_like(value) ** power
+    return xp.where(zero, at_zero, xp.where(zero, 1.0, value) ** power)
 
 
 class ASC_CDL(CLFNode):
@@ -971,40 +994,37 @@ class ASC_CDL(CLFNode):
         """
         node = self.node
         RGB = self._from_input_range(RGB)
-        sop = node.sopnode
-        if sop is None:
-            slope = np.ones(3)
-            offset = np.zeros(3)
-            power = np.ones(3)
-        else:
-            slope = np.array(sop.slope)
-            offset = np.array(sop.offset)
-            power = np.array(sop.power)
+
+        xp = array_namespace(RGB)
+
+        sop = optional(node.sopnode, clf.SOPNode.default())
+        slope = xp_as_float_array(sop.slope, xp=xp, like=RGB)
+        offset = xp_as_float_array(sop.offset, xp=xp, like=RGB)
+        power = xp_as_float_array(sop.power, xp=xp, like=RGB)
         saturation = 1.0 if node.sat_node is None else node.sat_node.saturation
 
         def clamp(x: NDArrayFloat) -> NDArrayFloat:
-            return np.clip(x, 0.0, 1.0)
+            return xp.clip(x, 0.0, 1.0)
 
         match node.style:
             case clf.ASC_CDLStyle.FWD:
-                value: NDArrayFloat = RGB  # Needed to satisfy pywright,
-                out_sop = clamp(value * slope + offset) ** power
+                out_sop = asc_cdl_power(clamp(RGB * slope + offset), power, False)
                 luma = asc_cdl_luma(out_sop)
                 out = clamp(luma + saturation * (out_sop - luma))
             case clf.ASC_CDLStyle.FWD_NO_CLAMP:
-                lin = as_float_array(RGB * slope + offset)
-                out_sop = np.where(lin >= 0, lin**power, lin)
+                out_sop = asc_cdl_power(RGB * slope + offset, power, True)
                 luma = asc_cdl_luma(out_sop)
                 out = luma + saturation * (out_sop - luma)
             case clf.ASC_CDLStyle.REV:
                 in_clamp = clamp(RGB)
                 luma = asc_cdl_luma(in_clamp)
-                out_sat = luma + (in_clamp - luma) / saturation
-                out = clamp((clamp(out_sat) ** (1.0 / power) - offset) / slope)
+                out_sat = clamp(luma + (in_clamp - luma) / saturation)
+                out_pw = asc_cdl_power(out_sat, 1 / power, False)
+                out = clamp((out_pw - offset) / slope)
             case clf.ASC_CDLStyle.REV_NO_CLAMP:
                 luma = asc_cdl_luma(RGB)
                 out_sat = luma + (RGB - luma) / saturation
-                out_pw = np.where(out_sat >= 0, (out_sat) ** (1 / power), out_sat)
+                out_pw = asc_cdl_power(out_sat, 1 / power, True)
                 out = (out_pw - offset) / slope
             case _:
                 message = f"Invalid ASC_CDL Style: {node.style}"
