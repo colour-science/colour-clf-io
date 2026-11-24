@@ -839,7 +839,11 @@ class ASC_CDL(ProcessNode):
         super_args = ProcessNode.parse_attributes(xml, config)
         style = ASC_CDLStyle(xml.get("style"))
         sop_node = SOPNode.from_xml(child_element(xml, "SOPNode", config), config)
-        sat_node = SatNode.from_xml(child_element(xml, "SatNode", config), config)
+        # Some files use the *SATNode* spelling, which *OpenColorIO* also accepts.
+        sat_element = child_element(xml, "SatNode", config)
+        if sat_element is None:
+            sat_element = child_element(xml, "SATNode", config)
+        sat_node = SatNode.from_xml(sat_element, config)
 
         return ASC_CDL(style=style, sopnode=sop_node, sat_node=sat_node, **super_args)
 

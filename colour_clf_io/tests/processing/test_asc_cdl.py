@@ -160,3 +160,17 @@ class TestASC_CDL:
         </ASC_CDL>
         """
         assert_batch_consistency(example.format(style=style), shape)
+
+    def test_ocio_consistency_sat_node_spelling(self) -> None:
+        """
+        Test that the *SATNode* spelling is consistent with the OCIO reference.
+        """
+
+        example = """
+        <ASC_CDL inBitDepth="16f" outBitDepth="16f" style="FwdNoClamp">
+            <SATNode>
+                <Saturation>1.1</Saturation>
+            </SATNode>
+        </ASC_CDL>
+        """
+        assert_snippet_consistency(example)
