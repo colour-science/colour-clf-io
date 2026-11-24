@@ -581,9 +581,6 @@ class Range(CLFNode):
         return self._to_output_range(out)
 
 
-FLT_MIN = 1.175494e-38
-
-
 def apply_log_internal(  # noqa: PLR0911
     value: NDArrayFloat, params: clf.LogParams, extra_args: Any
 ) -> NDArrayFloat:
@@ -632,11 +629,11 @@ def apply_log_internal(  # noqa: PLR0911
     assert lin_side_offset is not None  # noqa: S101
     match style:
         case clf.LogStyle.LOG_10:
-            return logarithmic_function_basic(np.maximum(value, FLT_MIN), "log10")
+            return logarithmic_function_basic(value, "log10")
         case clf.LogStyle.ANTI_LOG_10:
             return logarithmic_function_basic(value, "antiLog10")
         case clf.LogStyle.LOG_2:
-            return logarithmic_function_basic(np.maximum(value, FLT_MIN), "log2")
+            return logarithmic_function_basic(value, "log2")
         case clf.LogStyle.ANTI_LOG_2:
             return logarithmic_function_basic(value, "antiLog2")
         case clf.LogStyle.LIN_TO_LOG:
