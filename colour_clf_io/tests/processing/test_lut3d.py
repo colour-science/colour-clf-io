@@ -7,11 +7,14 @@ __maintainer__ = "Colour Developers"
 __email__ = "colour-developers@colour-science.org"
 __status__ = "Production"
 
+from types import ModuleType
+
 import numpy as np
 import pytest
 from colour.utilities import ColourUsageWarning
 
 from colour_clf_io.tests.processing.test_common import (
+    assert_backend_consistency,
     assert_ocio_consistency,
     rgb_sample_iter,
 )
@@ -147,6 +150,47 @@ class TestLUT3D:
         """
         for rgb in rgb_sample_iter():
             assert_ocio_consistency(np.array(rgb), example)
+
+    @pytest.mark.parametrize("interpolation", ["trilinear", "tetrahedral"])
+    def test_array_api(self, xp: ModuleType, interpolation: str) -> None:
+        """
+        Test that the execution is consistent across array backends.
+        """
+
+        example = f"""
+        <LUT3D interpolation="{interpolation}" inBitDepth="10i" outBitDepth="16f">
+            <Array dim="3 3 3 3">
+                0.0 0.0 0.0
+                0.0 0.0 0.7
+                0.0 0.0 1.0
+                0.0 0.4 0.0
+                0.0 0.4 0.7
+                0.0 0.4 1.0
+                0.0 0.8 0.0
+                0.0 0.8 0.7
+                0.0 0.8 1.0
+                0.4 0.0 0.0
+                0.4 0.0 0.7
+                0.4 0.0 1.0
+                0.4 0.4 0.0
+                0.4 0.4 0.7
+                0.4 0.4 1.0
+                0.4 0.8 0.0
+                0.4 0.8 0.7
+                0.4 0.8 1.0
+                1.0 0.0 0.0
+                1.0 0.0 0.7
+                1.0 0.0 1.0
+                1.0 0.4 0.0
+                1.0 0.4 0.7
+                1.0 0.4 1.0
+                1.0 0.8 0.0
+                1.0 0.8 0.7
+                1.0 0.8 1.0
+            </Array>
+        </LUT3D>
+        """
+        assert_backend_consistency(example, xp)
 
     @pytest.mark.parametrize("attribute", ["halfDomain", "rawHalfs"])
     def test_ocio_consistency_unsupported_attribute(self, attribute: str) -> None:
