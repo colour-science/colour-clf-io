@@ -42,11 +42,13 @@ from colour.models.rgb.transfer_functions import (
     logarithmic_function_quasilog,
 )
 from colour.utilities import (
+    array_namespace,
     as_float_array,
     optional,
     tsplit,
     tstack,
     usage_warning,
+    xp_as_float_array,
 )
 from numpy.typing import ArrayLike, NDArray
 
@@ -225,7 +227,7 @@ class CLFNode(AbstractLUTSequenceOperator):
             :class:`NDArrayFloat`
 
         """
-        return cast("NDArrayFloat", value)
+        return as_float_array(value)
 
     def _to_output_range(self, value: NDArrayFloat) -> NDArrayFloat:
         """
@@ -454,7 +456,10 @@ class Matrix(CLFNode):
 
     def apply(self, RGB: ArrayLike, **kwargs: Any) -> NDArray:  # noqa: ARG002
         RGB = self._from_input_range(RGB)
-        matrix = self.node.array.as_array()
+
+        xp = array_namespace(RGB)
+
+        matrix = xp_as_float_array(self.node.array.as_array(), xp=xp, like=RGB)
         # The coefficients incorporate the bit depths, i.e., they apply to code values.
         out = vecmul(matrix[:, :3], RGB * self.node.in_bit_depth.scale_factor())
         if matrix.shape[1] == 4:
@@ -536,6 +541,9 @@ class Range(CLFNode):
         """
         node = self.node
         RGB = self._from_input_range(RGB)
+
+        xp = array_namespace(RGB)
+
         value = RGB * self.node.in_bit_depth.scale_factor()
         max_in = node.max_in_value
         max_out = node.max_out_value
@@ -559,7 +567,7 @@ class Range(CLFNode):
             assert_range_correct(min_in_out, bit_depth_scale)
             assert_range_correct(max_in_out, bit_depth_scale)
             scaled_value = value * bit_depth_scale
-            out = np.clip(scaled_value, min_out, max_out)
+            out = xp.clip(scaled_value, min_out, max_out)
         else:
             assert max_out is not None  # noqa: S101
             assert min_out is not None  # noqa: S101
@@ -568,7 +576,7 @@ class Range(CLFNode):
             scale = (max_out - min_out) / (max_in - min_in)
             result = value * scale + min_out - min_in * scale
             if do_clamping:
-                result = np.clip(result, min_out, max_out)
+                result = xp.clip(result, min_out, max_out)
             out = result
         return self._to_output_range(out)
 

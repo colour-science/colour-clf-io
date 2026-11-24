@@ -7,10 +7,13 @@ __maintainer__ = "Colour Developers"
 __email__ = "colour-developers@colour-science.org"
 __status__ = "Production"
 
+from types import ModuleType
+
 import numpy as np
 import pytest
 
 from colour_clf_io.tests.processing.test_common import (
+    assert_backend_consistency,
     assert_batch_consistency,
     assert_ocio_consistency,
     rgb_sample_iter,
@@ -91,3 +94,24 @@ class TestMatrix:
         </Matrix>
         """
         assert_batch_consistency(example, shape)
+
+    @pytest.mark.parametrize(
+        ("dim", "values"),
+        [
+            ("3 3", "1.4 -0.2 -0.2 0.0 1.0 0.0 0.0 0.1 0.9"),
+            ("3 4", "1.4 -0.2 -0.2 8.0 0.0 1.0 0.0 16.0 0.0 0.1 0.9 32.0"),
+        ],
+    )
+    def test_array_api(self, xp: ModuleType, dim: str, values: str) -> None:
+        """
+        Test that the execution is consistent across array backends.
+        """
+
+        example = f"""
+        <Matrix inBitDepth="10i" outBitDepth="12i">
+            <Array dim="{dim}">
+                {values}
+            </Array>
+        </Matrix>
+        """
+        assert_backend_consistency(example, xp)
