@@ -430,7 +430,7 @@ class LUT3D(ProcessNode):
 
         half_domain = xml.get("halfDomain") == "true"
         raw_halfs = xml.get("rawHalfs") == "true"
-        interpolation = Interpolation3D(xml.get("interpolation"))
+        interpolation = map_optional(Interpolation3D, xml.get("interpolation"))
 
         return LUT3D(
             array=array,

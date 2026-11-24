@@ -166,11 +166,9 @@ def get_interpolator_for_LUT3D(
     :class:`Callable`
         Callable compatible with the API for :func:`colour.io.luts.apply`.
     """
-    if node.interpolation is None:
-        return lambda x: x
-    if node.interpolation == node.interpolation.TRILINEAR:
+    if node.interpolation in (None, clf.Interpolation3D.TRILINEAR):
         return table_interpolation_trilinear
-    if node.interpolation == node.interpolation.TETRAHEDRAL:
+    if node.interpolation == clf.Interpolation3D.TETRAHEDRAL:
         return table_interpolation_tetrahedral
     raise NotImplementedError
 

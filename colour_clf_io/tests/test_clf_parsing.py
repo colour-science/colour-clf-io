@@ -187,6 +187,30 @@ class TestParseCLF:
             ),
         )
 
+    def test_LUT3D_default_interpolation(self) -> None:
+        """
+        Test that a *LUT3D* without the `interpolation` attribute is preserved when
+        parsed and written.
+        """
+
+        example = """
+        <LUT3D inBitDepth="32f" outBitDepth="32f">
+            <Array dim="1 1 1 3">
+                0.0 0.0 0.0
+            </Array>
+        </LUT3D>
+        """
+
+        doc = read_clf(wrap_snippet(example))
+
+        assert doc is not None
+
+        node = doc.process_nodes[0]
+
+        assert isinstance(node, colour_clf_io.process_nodes.LUT3D)
+        assert node.interpolation is None
+        assert "interpolation" not in node.to_xml().attrib
+
     def test_matrix_example_1(self) -> None:
         """
         Test parsing of the example process node from the official *CLF* specification

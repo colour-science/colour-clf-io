@@ -122,3 +122,27 @@ class TestLUT3D:
         example = example.format(interpolation=interpolation)
         for rgb in rgb_sample_iter():
             assert_ocio_consistency(np.array(rgb), example)
+
+    def test_ocio_consistency_default_interpolation(self) -> None:
+        """
+        Test that the execution of a 3D LUT without the `interpolation` attribute is
+        consistent with the OCIO reference.
+        """
+
+        # Trilinear and tetrahedral interpolation differ for this table.
+        example = """
+        <LUT3D inBitDepth="32f" outBitDepth="32f">
+            <Array dim="2 2 2 3">
+                0.0 0.0 0.0
+                0.0 0.0 1.0
+                0.0 1.0 0.0
+                0.0 0.2 0.4
+                1.0 0.0 0.0
+                0.7 0.1 0.3
+                0.9 0.8 0.0
+                1.0 1.0 1.0
+            </Array>
+        </LUT3D>
+        """
+        for rgb in rgb_sample_iter():
+            assert_ocio_consistency(np.array(rgb), example)
