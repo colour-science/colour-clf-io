@@ -19,6 +19,12 @@ argon2-cffi==25.1.0
     # via jupyter-server
 argon2-cffi-bindings==26.2.0
     # via argon2-cffi
+array-api-compat==1.16.0
+    # via
+    #   array-api-extra
+    #   colour-clf-io
+array-api-extra==0.11.5
+    # via colour-clf-io
 arrow==1.4.0
     # via isoduration
 asttokens==3.0.2
@@ -66,7 +72,7 @@ colorama==0.4.6 ; sys_platform == 'win32'
     #   pytest
     #   sphinx
     #   typer
-colour-science @ git+https://github.com/colour-science/colour.git@3939e3324631cd35db3cc6a224e6386ec8d70c66
+colour-science @ git+https://github.com/colour-science/colour.git@136aa0beccd772355d7abbab17655c93b16a6b9f
     # via colour-clf-io
 comm==0.2.3
     # via
