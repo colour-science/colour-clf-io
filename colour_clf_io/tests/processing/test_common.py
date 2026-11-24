@@ -16,6 +16,7 @@ import colour_clf_io as clf
 from colour_clf_io.processing import CLFProcessList
 
 __all__ = [
+    "assert_batch_consistency",
     "assert_ocio_consistency",
     "assert_ocio_consistency_for_file",
     "snippet_to_process_list",
@@ -161,6 +162,26 @@ def assert_ocio_consistency_for_file(value: NDArrayFloat, clf_path: str) -> None
     process_list_output = lut_sequence.apply(value, normalised_values=True)
     ocio_output = ocio_output_for_file(clf_path, value)
     np.testing.assert_array_almost_equal(process_list_output, ocio_output)
+
+
+def assert_batch_consistency(snippet: str, shape: tuple[int, ...]) -> None:
+    """
+    Assert that applying the snippet to an array of the given shape is the same as
+    applying it to each *RGB* value separately.
+    """
+    process_list = snippet_to_process_list(snippet)
+    assert process_list is not None
+    lut_sequence = CLFProcessList(process_list)
+    value = np.linspace(0.1, 0.9, int(np.prod(shape))).reshape(shape)
+    expected = np.reshape(
+        [
+            lut_sequence.apply(rgb, normalised_values=True)
+            for rgb in value.reshape(-1, 3)
+        ],
+        shape,
+    )
+    output = lut_sequence.apply(value, normalised_values=True)
+    np.testing.assert_array_almost_equal(output, expected)
 
 
 def rgb_sample_iter(

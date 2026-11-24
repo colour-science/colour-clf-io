@@ -8,6 +8,7 @@ __email__ = "colour-developers@colour-science.org"
 __status__ = "Production"
 
 import numpy as np
+import pytest
 
 from colour_clf_io.tests.processing.test_common import (
     assert_ocio_consistency,
@@ -78,3 +79,46 @@ class TestLUT3D:
         for rgb in rgb_sample_iter():
             value_rgb = np.array(rgb)
             assert_ocio_consistency(value_rgb, example)
+
+    @pytest.mark.parametrize("interpolation", ["trilinear", "tetrahedral"])
+    def test_ocio_consistency_three_entries(self, interpolation: str) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <LUT3D interpolation="{interpolation}" inBitDepth="32f" outBitDepth="32f">
+            <Array dim="3 3 3 3">
+                0.0 0.0 0.0
+                0.0 0.0 0.5
+                0.0 0.0 1.0
+                0.0 0.5 0.0
+                0.0 0.5 0.5
+                0.0 0.5 1.0
+                0.0 1.0 0.0
+                0.0 1.0 0.5
+                0.0 1.0 1.0
+                0.5 0.0 0.0
+                0.5 0.0 0.5
+                0.5 0.0 1.0
+                0.5 0.5 0.0
+                0.5 0.5 0.5
+                0.5 0.5 1.0
+                0.5 1.0 0.0
+                0.5 1.0 0.5
+                0.5 1.0 1.0
+                1.0 0.0 0.0
+                1.0 0.0 0.5
+                1.0 0.0 1.0
+                1.0 0.5 0.0
+                1.0 0.5 0.5
+                1.0 0.5 1.0
+                1.0 1.0 0.0
+                1.0 1.0 0.5
+                1.0 1.0 1.0
+            </Array>
+        </LUT3D>
+        """
+        example = example.format(interpolation=interpolation)
+        for rgb in rgb_sample_iter():
+            assert_ocio_consistency(np.array(rgb), example)

@@ -164,3 +164,121 @@ class TestLUT1D:
         value_rgb = np.array([1.0, 0.5, 0.0], dtype=np.float32)
         path = os.path.join(RESOURCES_ROOT, "lut1_with_half_domain_sample.xml")
         assert_ocio_consistency_for_file(value_rgb, path)
+
+    def test_ocio_consistency_identity(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <LUT1D inBitDepth="32f" outBitDepth="32f">
+            <Array dim="5 1">
+                0.0
+                0.25
+                0.5
+                0.75
+                1.0
+            </Array>
+        </LUT1D>
+        """
+        assert_ocio_consistency(np.array([0.18, 0.45, 0.83]), example)
+
+    def test_ocio_consistency_non_linear(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <LUT1D inBitDepth="32f" outBitDepth="32f">
+            <Array dim="5 1">
+                0.0
+                0.1
+                0.3
+                0.6
+                1.0
+            </Array>
+        </LUT1D>
+        """
+        assert_ocio_consistency(np.array([0.18, 0.45, 0.83]), example)
+
+    def test_ocio_consistency_table_range(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <LUT1D inBitDepth="32f" outBitDepth="32f">
+            <Array dim="5 1">
+                0.1
+                0.2
+                0.3
+                0.6
+                2.0
+            </Array>
+        </LUT1D>
+        """
+        assert_ocio_consistency(np.array([0.18, 0.45, 0.83]), example)
+
+    def test_ocio_consistency_three_channels(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <LUT1D inBitDepth="32f" outBitDepth="32f">
+            <Array dim="3 3">
+                0.0 0.0 0.0
+                0.3 0.4 0.5
+                1.0 1.0 1.0
+            </Array>
+        </LUT1D>
+        """
+        assert_ocio_consistency(np.array([0.18, 0.45, 0.83]), example)
+
+    def test_ocio_consistency_integer_bit_depth(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <LUT1D inBitDepth="10i" outBitDepth="10i">
+            <Array dim="4 1">
+                0
+                200
+                500
+                1023
+            </Array>
+        </LUT1D>
+        """
+        assert_ocio_consistency(np.array([0.18, 0.45, 0.83]), example)
+
+    def test_ocio_consistency_raw_halfs_three_entries(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <LUT1D rawHalfs="true" inBitDepth="16f" outBitDepth="16f">
+            <Array dim="3 1">
+                0
+                14336
+                15360
+            </Array>
+        </LUT1D>
+        """
+        assert_ocio_consistency(np.array([0.18, 0.45, 0.83]), example)
+
+    def test_ocio_consistency_half_domain_identity(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        halfs = np.arange(2**16, dtype=np.uint16).view(np.float16).astype(np.float64)
+        table = "\n".join(map(str, np.nan_to_num(halfs, posinf=65504, neginf=-65504)))
+        example = f"""
+        <LUT1D halfDomain="true" inBitDepth="16f" outBitDepth="16f">
+            <Array dim="65536 1">{table}</Array>
+        </LUT1D>
+        """
+        # These values are exactly representable as half floats.
+        assert_ocio_consistency(np.array([0.25, 0.5, 0.75]), example)

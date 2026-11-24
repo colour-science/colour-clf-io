@@ -136,3 +136,69 @@ class TestLog:
         </Log>
         """
         assert_snippet_consistency(example)
+
+    def test_ocio_consistency_log_10_integer_bit_depth(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <Log inBitDepth="10i" outBitDepth="10i" style="log10">
+        </Log>
+        """
+        assert_snippet_consistency(example)
+
+    def test_ocio_consistency_lin_to_log_integer_bit_depth(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <Log inBitDepth="10i" outBitDepth="10i" style="linToLog">
+            <LogParams base="10" logSideSlope="0.2" logSideOffset="0.6"
+                linSideSlope="1.1" linSideOffset="0.05"
+            />
+        </Log>
+        """
+        assert_snippet_consistency(example)
+
+    def test_ocio_consistency_lin_to_log_non_integer_base(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <Log inBitDepth="32f" outBitDepth="32f" style="linToLog">
+            <LogParams base="2.718281828" logSideSlope="0.2" logSideOffset="0.6"
+                linSideSlope="1.1" linSideOffset="0.05"
+            />
+        </Log>
+        """
+        assert_snippet_consistency(example)
+
+    def test_ocio_consistency_lin_to_log_omitted_channel(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <Log inBitDepth="32f" outBitDepth="32f" style="linToLog">
+            <LogParams channel="R" logSideSlope="0.2"/>
+            <LogParams channel="G" logSideSlope="0.3"/>
+        </Log>
+        """
+        assert_ocio_consistency(np.array([0.18, 0.45, 0.83]), example)
+
+    def test_ocio_consistency_lin_to_log_mixed_channel(self) -> None:
+        """
+        Test that parameters without a channel apply to the omitted channels,
+        consistent with the OCIO reference.
+        """
+
+        example = """
+        <Log inBitDepth="32f" outBitDepth="32f" style="linToLog">
+            <LogParams logSideSlope="0.2"/>
+            <LogParams channel="R" logSideSlope="0.3"/>
+        </Log>
+        """
+        assert_ocio_consistency(np.array([0.18, 0.45, 0.83]), example)

@@ -8,8 +8,10 @@ __email__ = "colour-developers@colour-science.org"
 __status__ = "Production"
 
 import numpy as np
+import pytest
 
 from colour_clf_io.tests.processing.test_common import (
+    assert_batch_consistency,
     assert_ocio_consistency,
     rgb_sample_iter,
 )
@@ -38,3 +40,54 @@ class TestMatrix:
         for rgb in rgb_sample_iter():
             value_rgb = np.array(rgb)
             assert_ocio_consistency(value_rgb, example)
+
+    def test_ocio_consistency_offset(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <Matrix inBitDepth="32f" outBitDepth="32f">
+            <Array dim="3 4">
+                1.0 0.0 0.0 0.1
+                0.0 1.0 0.0 0.2
+                0.0 0.0 1.0 0.3
+            </Array>
+        </Matrix>
+        """
+        for rgb in rgb_sample_iter():
+            assert_ocio_consistency(np.array(rgb), example)
+
+    def test_ocio_consistency_mixed_bit_depth(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <Matrix inBitDepth="10i" outBitDepth="16f">
+            <Array dim="3 3">
+                1.4 -0.2 -0.2
+                0.0 1.0 0.0
+                0.0 0.1 0.9
+            </Array>
+        </Matrix>
+        """
+        for rgb in rgb_sample_iter():
+            assert_ocio_consistency(np.array(rgb), example, decimals=2)
+
+    @pytest.mark.parametrize("shape", [(3, 3), (4, 3), (2, 4, 3)])
+    def test_batch(self, shape: tuple[int, ...]) -> None:
+        """
+        Test that the execution is consistent for batches of *RGB* values.
+        """
+
+        example = """
+        <Matrix inBitDepth="32f" outBitDepth="32f">
+            <Array dim="3 3">
+                1.4 -0.2 -0.2
+                0.0 1.0 0.0
+                0.0 0.1 0.9
+            </Array>
+        </Matrix>
+        """
+        assert_batch_consistency(example, shape)

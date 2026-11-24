@@ -191,3 +191,15 @@ class TestExponent:
         </Exponent>
         """
         assert_snippet_consistency(example)
+
+    def test_ocio_consistency_integer_bit_depth(self) -> None:
+        """
+        Test that the execution is consistent with the OCIO reference.
+        """
+
+        example = """
+        <Exponent inBitDepth="10i" outBitDepth="10i" style="basicFwd">
+            <ExponentParams exponent="2.2"/>
+        </Exponent>
+        """
+        assert_snippet_consistency(example)

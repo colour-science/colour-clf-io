@@ -16,6 +16,7 @@ if importlib.util.find_spec("colour") is None:
 
 from abc import abstractmethod
 from collections.abc import Callable
+from dataclasses import replace
 from typing import cast
 
 import numpy as np
@@ -23,6 +24,7 @@ import numpy.typing as npt
 from colour.algebra import (
     table_interpolation_tetrahedral,
     table_interpolation_trilinear,
+    vecmul,
 )
 from colour.hints import (
     Any,
@@ -223,7 +225,7 @@ class CLFNode(AbstractLUTSequenceOperator):
 
     def _to_output_range(self, value: NDArrayFloat) -> NDArrayFloat:
         """
-        Convert the array from our internal computation format to the result format.
+        Convert code values in the output bit depth to normalised values.
 
         Parameters
         ----------
@@ -301,14 +303,11 @@ class LUT3D(CLFNode):
         if node.half_domain:
             RGB = np.array(RGB, dtype=np.float16)
             RGB = from_f16_to_uint16(RGB) / (size - 1)
-        # We need to map to indices, where 1 indicates the last element in the
-        # LUT array.
-        value_scaled = RGB * (size - 1)
         extrapolator_kwargs = {"method": "Constant"}
         interpolator = get_interpolator_for_LUT3D(node)
         lut = luts.LUT3D(table, size=size)
         out = lut.apply(
-            value_scaled,
+            RGB,
             extrapolator_kwargs=extrapolator_kwargs,
             interpolator=interpolator,
         )
@@ -316,19 +315,23 @@ class LUT3D(CLFNode):
 
 
 def apply_lut1D_internal(node: clf.LUT1D, table: NDArray, RGB: NDArray) -> NDArray:
-    size = node.array.dim[0]
+    """
+    Apply the table to the given array using linear interpolation. Values outside the
+    domain are clamped to it.
+    """
     if node.raw_halfs:
-        table = from_uint16_to_f16(table)
+        table = from_uint16_to_f16(table).astype(np.float64)
     if node.half_domain:
-        RGB = np.array(RGB, dtype=np.float16)
-        RGB = from_f16_to_uint16(RGB) / (size - 1)
-    domain = np.min(table), np.max(table)
-    # We need to map to indices, where 1 indicates the last element in the
-    # LUT array.
-    value_scaled = RGB * (size - 1)
-    lut = luts.LUT1D(table, size=size, domain=domain)
-    extrapolator_kwargs = {"method": "Constant"}
-    return lut.apply(value_scaled, extrapolator_kwargs=extrapolator_kwargs)
+        # Order the finite bit patterns by value: negatives descend from the lowest
+        # half (0xFBFF) to -0 (0x8000), positives ascend from +0 to 0x7BFF.
+        order = np.concatenate(
+            [np.arange(0xFBFF, 0x7FFF, -1), np.arange(0x7C00)]
+        ).astype(np.uint16)
+        samples = from_uint16_to_f16(order).astype(np.float64)
+        table = table[order]
+    else:
+        samples = np.linspace(0, 1, len(table))
+    return np.interp(RGB, samples, table)
 
 
 class LUT1D(CLFNode):
@@ -436,7 +439,11 @@ class Matrix(CLFNode):
     def apply(self, RGB: ArrayLike, **kwargs: Any) -> NDArray:  # noqa: ARG002
         RGB = self._from_input_range(RGB)
         matrix = self.node.array.as_array()
-        return matrix.dot(RGB)
+        # The coefficients incorporate the bit depths, i.e., they apply to code values.
+        out = vecmul(matrix[:, :3], RGB * self.node.in_bit_depth.scale_factor())
+        if matrix.shape[1] == 4:
+            out = out + matrix[:, 3]
+        return self._to_output_range(out)
 
 
 def assert_range_correct(
@@ -576,12 +583,13 @@ def apply_log_internal(  # noqa: PLR0911
         :class:`numpy.ndarray`
     """
 
-    style, in_bit_depth, out_bit_depth = extra_args
+    style = extra_args
 
     params = optional(params, clf.LogParams.default())
     base = optional(params.base, clf.LogParams.default().base)
     assert base is not None  # noqa: S101
-    base = int(base)
+    # Colour annotates the base as an integer but supports floating-point values.
+    base = cast("int", base)
     log_side_slope = optional(
         params.log_side_slope, clf.LogParams.default().log_side_slope
     )
@@ -600,10 +608,7 @@ def apply_log_internal(  # noqa: PLR0911
     assert lin_side_offset is not None  # noqa: S101
     match style:
         case clf.LogStyle.LOG_10:
-            return (
-                logarithmic_function_basic(np.maximum(value, FLT_MIN), "log10")
-                / out_bit_depth.scale_factor()
-            )
+            return logarithmic_function_basic(np.maximum(value, FLT_MIN), "log10")
         case clf.LogStyle.ANTI_LOG_10:
             return logarithmic_function_basic(np.maximum(value, FLT_MIN), "antiLog10")
         case clf.LogStyle.LOG_2:
@@ -678,6 +683,27 @@ def apply_log_internal(  # noqa: PLR0911
             raise CLFExecutionError(message)
 
 
+def with_default_channels(params: list[clf.LogParams]) -> list[clf.LogParams]:
+    """
+    Return per-channel parameters for all channels. Omitted channels use the
+    parameters without a channel, or the defaults if there are none. The *CLF*
+    specification does not define this case, the behaviour follows *OpenColorIO*.
+    All the channels share the same base.
+    """
+    per_channel = [param for param in params if param.channel is not None]
+    unassigned = [param for param in params if param.channel is None]
+    if unassigned:
+        fallback = unassigned[0]
+    else:
+        fallback = replace(clf.LogParams.default(), base=params[0].base)
+    specified = {param.channel for param in per_channel}
+    return per_channel + [
+        replace(fallback, channel=channel)
+        for channel in Channel
+        if channel not in specified
+    ]
+
+
 class Log(CLFNode):
     """
     Define define the *LUT* operator based on the clf.Log node.
@@ -736,14 +762,9 @@ class Log(CLFNode):
         node = self.node
         style = node.style
         params = node.log_params
-        extra_args = style, node.in_bit_depth, node.out_bit_depth
-        out = apply_by_channel(
-            RGB,
-            apply_log_internal,
-            params,
-            extra_args,
-        )
-        return self._to_output_range(out)
+        if params and any(param.channel is not None for param in params):
+            params = with_default_channels(params)
+        return apply_by_channel(RGB, apply_log_internal, params, extra_args=style)
 
 
 def apply_exponent_internal(  # noqa: PLR0911
@@ -865,13 +886,12 @@ class Exponent(CLFNode):
         RGB = self._from_input_range(RGB)
         style = node.style
         params = node.exponent_params
-        out = apply_by_channel(RGB, apply_exponent_internal, params, extra_args=style)
-        return self._to_output_range(out)
+        return apply_by_channel(RGB, apply_exponent_internal, params, extra_args=style)
 
 
 def asc_cdl_luma(value: NDArrayFloat) -> NDArrayFloat:
     weights = [0.2126, 0.7152, 0.0722]
-    return np.sum(weights * value, axis=-1)
+    return np.sum(weights * value, axis=-1, keepdims=True)
 
 
 class ASC_CDL(CLFNode):
@@ -968,7 +988,7 @@ class ASC_CDL(CLFNode):
             case _:
                 message = f"Invalid ASC_CDL Style: {node.style}"
                 raise CLFExecutionError(message)
-        return self._to_output_range(out)
+        return out
 
 
 def as_LUT_sequence_item(  # noqa: PLR0911
