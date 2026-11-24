@@ -44,6 +44,7 @@ from colour.models.rgb.transfer_functions import (
 from colour.utilities import (
     array_namespace,
     as_float_array,
+    is_numpy_namespace,
     optional,
     tsplit,
     tstack,
@@ -349,7 +350,17 @@ def apply_lut1D_internal(node: clf.LUT1D, table: NDArray, RGB: NDArray) -> NDArr
         table = table[order]
     else:
         samples = np.linspace(0, 1, len(table))
-    return np.interp(RGB, samples, table)
+
+    # *NumPy* interpolates an order of magnitude faster than *Colour*.
+    xp = array_namespace(RGB)
+
+    if is_numpy_namespace(xp):
+        return np.interp(RGB, samples, table)
+
+    lut = luts.LUT1D(table, domain=samples, size=len(table))
+    out = lut.apply(RGB, extrapolator_kwargs={"method": "Constant"})
+    # *Colour* maps NaN to 0.
+    return xp.where(xp.isnan(RGB), RGB, out)
 
 
 class LUT1D(CLFNode):
