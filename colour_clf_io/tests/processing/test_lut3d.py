@@ -9,6 +9,7 @@ __status__ = "Production"
 
 import numpy as np
 import pytest
+from colour.utilities import ColourUsageWarning
 
 from colour_clf_io.tests.processing.test_common import (
     assert_ocio_consistency,
@@ -146,3 +147,14 @@ class TestLUT3D:
         """
         for rgb in rgb_sample_iter():
             assert_ocio_consistency(np.array(rgb), example)
+
+    @pytest.mark.parametrize("attribute", ["halfDomain", "rawHalfs"])
+    def test_ocio_consistency_unsupported_attribute(self, attribute: str) -> None:
+        """
+        Test that the attributes that are only defined for 1D LUTs are ignored with a
+        warning, consistent with the OCIO reference.
+        """
+
+        example = self.EXAMPLE_SIMPLE.replace("<LUT3D", f'<LUT3D {attribute}="true"')
+        with pytest.warns(ColourUsageWarning, match=attribute):
+            assert_ocio_consistency(np.array([0.1, 0.2, 0.3]), example)

@@ -41,7 +41,13 @@ from colour.models.rgb.transfer_functions import (
     logarithmic_function_camera,
     logarithmic_function_quasilog,
 )
-from colour.utilities import as_float_array, optional, tsplit, tstack
+from colour.utilities import (
+    as_float_array,
+    optional,
+    tsplit,
+    tstack,
+    usage_warning,
+)
 from numpy.typing import ArrayLike, NDArray
 
 import colour_clf_io as clf
@@ -258,6 +264,14 @@ class LUT3D(CLFNode):
 
     def __init__(self, node: clf.LUT3D) -> None:
         super().__init__(node)
+        # The *CLF* specification only defines the attributes for *LUT1D*. They are
+        # ignored as in *OpenColorIO*.
+        for name, is_set in (
+            ("halfDomain", node.half_domain),
+            ("rawHalfs", node.raw_halfs),
+        ):
+            if is_set:
+                usage_warning(f'"LUT3D" does not support "{name}", it is ignored!')
         self._node = node
 
     @property
@@ -296,11 +310,6 @@ class LUT3D(CLFNode):
         node = self.node
         table = node.array.as_array()
         size = node.array.dim[0]
-        if node.raw_halfs:
-            table = from_uint16_to_f16(table)
-        if node.half_domain:
-            RGB = np.array(RGB, dtype=np.float16)
-            RGB = from_f16_to_uint16(RGB) / (size - 1)
         extrapolator_kwargs = {"method": "Constant"}
         interpolator = get_interpolator_for_LUT3D(node)
         lut = luts.LUT3D(table, size=size)
