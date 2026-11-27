@@ -321,6 +321,9 @@ class LUT3D(CLFNode):
         return self._to_output_range(out)
 
 
+HALF_DOMAIN_SIZE = 2**16
+
+
 def apply_lut1D_internal(node: clf.LUT1D, table: NDArray, RGB: NDArray) -> NDArray:
     """
     Apply the table to the given array using linear interpolation. Values outside the
@@ -329,6 +332,12 @@ def apply_lut1D_internal(node: clf.LUT1D, table: NDArray, RGB: NDArray) -> NDArr
     if node.raw_halfs:
         table = from_uint16_to_f16(table).astype(np.float64)
     if node.half_domain:
+        if len(table) != HALF_DOMAIN_SIZE:
+            message = (
+                f"A LUT1D with halfDomain requires {HALF_DOMAIN_SIZE} entries, "
+                f"but got {len(table)}."
+            )
+            raise CLFExecutionError(message)
         # Order the finite bit patterns by value: negatives descend from the lowest
         # half (0xFBFF) to -0 (0x8000), positives ascend from +0 to 0x7BFF.
         order = np.concatenate(

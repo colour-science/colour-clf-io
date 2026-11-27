@@ -12,11 +12,17 @@ __status__ = "Production"
 import numpy as np
 import pytest
 
-from colour_clf_io.processing import from_f16_to_uint16, from_uint16_to_f16
+from colour_clf_io.processing import (
+    CLFExecutionError,
+    CLFProcessList,
+    from_f16_to_uint16,
+    from_uint16_to_f16,
+)
 from colour_clf_io.tests.processing.test_common import (
     RESOURCES_ROOT,
     assert_ocio_consistency,
     assert_ocio_consistency_for_file,
+    snippet_to_process_list,
 )
 from colour_clf_io.values import BitDepth
 
@@ -282,3 +288,20 @@ class TestLUT1D:
         """
         # These values are exactly representable as half floats.
         assert_ocio_consistency(np.array([0.25, 0.5, 0.75]), example)
+
+    def test_half_domain_invalid_size(self) -> None:
+        """
+        Test that a half domain table without an entry for each half float raises an
+        error.
+        """
+
+        example = """
+        <LUT1D halfDomain="true" inBitDepth="16f" outBitDepth="16f">
+            <Array dim="3 1">0.0 0.5 1.0</Array>
+        </LUT1D>
+        """
+        process_list = snippet_to_process_list(example)
+        assert process_list is not None
+        lut = CLFProcessList(process_list)
+        with pytest.raises(CLFExecutionError, match="65536"):
+            lut.apply(np.array([0.25, 0.5, 0.75]), normalised_values=True)
