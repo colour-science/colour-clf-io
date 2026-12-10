@@ -279,8 +279,8 @@ class TestLUT1D:
         Test that the execution is consistent with the OCIO reference.
         """
 
-        halfs = np.arange(2**16, dtype=np.uint16).view(np.float16).astype(np.float64)
-        table = "\n".join(map(str, np.nan_to_num(halfs, posinf=65504, neginf=-65504)))
+        halves = np.arange(2**16, dtype=np.uint16).view(np.float16).astype(np.float64)
+        table = "\n".join(map(str, np.nan_to_num(halves, posinf=65504, neginf=-65504)))
         example = f"""
         <LUT1D halfDomain="true" inBitDepth="16f" outBitDepth="16f">
             <Array dim="65536 1">{table}</Array>
