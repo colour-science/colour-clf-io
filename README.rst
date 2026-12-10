@@ -117,6 +117,20 @@ To execute a CLF workflow, you can create a *CLFProcessList* that can be applied
 
     [ 0.  1.  1.]
 
+Arrays from other backends, e.g. *JAX* or *PyTorch*, are supported through the *Array API*
+dispatch of **Colour**, see its
+`documentation <https://colour.readthedocs.io/en/develop/advanced.html#array-api-support>`__.
+The result uses the backend of the input.
+
+.. code-block:: python
+
+    import jax
+    import jax.numpy as jnp
+    from colour.utilities import array_api_enable
+
+    with array_api_enable(True):
+        result = jax.jit(lut.apply)(jnp.asarray([0, 32768, 65535]))
+
 User Guide
 ----------
 
@@ -158,7 +172,11 @@ Using uv you can simply install **Colour - CLF IO** via::
 
 or, if you want to execute CLF workflows::
 
-    uv add colour-clf-io --optional processing
+    uv add colour-clf-io --extra processing
+
+The *Array API* dispatch requires the ``array-api`` extra::
+
+    uv add colour-clf-io --extra processing --extra array-api
 
 
 Contributing

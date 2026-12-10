@@ -7,10 +7,13 @@ __maintainer__ = "Colour Developers"
 __email__ = "colour-developers@colour-science.org"
 __status__ = "Production"
 
+from types import ModuleType
+
 import numpy as np
 import pytest
 
 from colour_clf_io.tests.processing.test_common import (
+    assert_backend_consistency,
     assert_ocio_consistency,
     rgb_sample_iter,
 )
@@ -215,3 +218,40 @@ class TestLog:
         </Log>
         """
         assert_ocio_consistency(np.array([-1.0, -0.5, -0.1]), example)
+
+    @pytest.mark.parametrize("style", ["log10", "log2", "antiLog10", "antiLog2"])
+    def test_array_api(self, xp: ModuleType, style: str) -> None:
+        """
+        Test that the execution is consistent across array backends.
+        """
+
+        example = f"""
+        <Log inBitDepth="10i" outBitDepth="10i" style="{style}"/>
+        """
+        assert_backend_consistency(example, xp)
+
+    @pytest.mark.parametrize(
+        "style", ["linToLog", "logToLin", "cameraLinToLog", "cameraLogToLin"]
+    )
+    @pytest.mark.parametrize("channel", ["", 'channel="G"'])
+    def test_array_api_params(self, xp: ModuleType, style: str, channel: str) -> None:
+        """
+        Test that the execution is consistent across array backends.
+        """
+
+        if style.startswith("camera") and channel:
+            pytest.skip("The camera styles require parameters for all the channels.")
+
+        camera = (
+            'linSideBreak="0.0078" linearSlope="6.025"'
+            if style.startswith("camera")
+            else ""
+        )
+        example = f"""
+        <Log inBitDepth="32f" outBitDepth="32f" style="{style}">
+            <LogParams base="10" logSideSlope="0.256663" logSideOffset="0.584555"
+                linSideSlope="0.9892" linSideOffset="0.0108" {camera} {channel}
+            />
+        </Log>
+        """
+        assert_backend_consistency(example, xp)

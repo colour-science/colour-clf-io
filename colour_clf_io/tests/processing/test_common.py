@@ -4,18 +4,22 @@ Defines helper functionality for CLF tests.
 
 import os
 import tempfile
-from collections.abc import Generator
+from collections.abc import Callable, Generator
+from types import ModuleType
 from typing import Any
 
 import numpy as np
 import pytest
 from colour.hints import NDArrayFloat
 from colour.io.luts import AbstractLUTSequenceOperator
+from colour.utilities import array_api_enable, as_ndarray, is_numpy_namespace
 
 import colour_clf_io as clf
 from colour_clf_io.processing import CLFProcessList
 
 __all__ = [
+    "assert_backend_consistency",
+    "assert_backend_consistency_for_process_list",
     "assert_batch_consistency",
     "assert_ocio_consistency",
     "assert_ocio_consistency_for_file",
@@ -182,6 +186,106 @@ def assert_batch_consistency(snippet: str, shape: tuple[int, ...]) -> None:
     )
     output = lut_sequence.apply(value, normalised_values=True)
     np.testing.assert_array_almost_equal(output, expected)
+
+
+def gradient(f: Callable, value: Any, xp: ModuleType) -> NDArrayFloat:
+    """Return the gradient of the sum of the function output."""
+    if xp.__name__ == "torch":
+        value = value.detach().clone().requires_grad_(True)
+        f(value).sum().backward()
+        assert value.grad is not None, "The gradient is disconnected."
+        return as_ndarray(value.grad)
+
+    import jax  # noqa: PLC0415
+
+    return as_ndarray(jax.grad(lambda x: f(x).sum())(value))
+
+
+def finite_difference(f: Callable, value: NDArrayFloat, step: float) -> NDArrayFloat:
+    """Return the central difference gradient of the sum of the function output."""
+    result = np.zeros_like(value)
+    for i in np.ndindex(value.shape):
+        delta = np.zeros_like(value)
+        delta[i] = step
+        result[i] = np.sum(f(value + delta) - f(value - delta)) / (2 * step)
+    return result
+
+
+def assert_backend_consistency_for_process_list(
+    process_list: clf.ProcessList,
+    xp: ModuleType,
+    rtol: float = 1e-9,
+    check_edge_gradient: bool = True,
+) -> None:
+    """
+    Assert that the given process list has the same output for the given array
+    namespace as for *NumPy*, preserves the type, dtype and device of the input, and
+    supports `jax.jit` and gradients.
+    """
+    lut_sequence = CLFProcessList(process_list)
+
+    def apply(value: Any) -> Any:
+        return lut_sequence.apply(value, normalised_values=True)
+
+    def apply_numpy(value: NDArrayFloat) -> NDArrayFloat:
+        with array_api_enable(False):
+            return apply(value)
+
+    # Values that are not on the nodes of the tested tables, where the gradient is
+    # discontinuous.
+    values = np.linspace(0.013, 0.967, 24).reshape(2, 4, 3)
+    # Values outside the domain and on its boundaries.
+    edges = np.array([[-0.5, -0.1, 0.0], [0.0, 1.0, 1.5], [0.0, 0.0, 0.0]])
+
+    dtype = xp.asarray(values[0, 0, 0].item()).dtype
+    if np.dtype(str(dtype).rsplit(".", maxsplit=1)[-1]) == np.float32:
+        rtol = 1e-3
+
+    for value in (values, values[0], values[0, :3], values[0, 0], edges):
+        value_xp = xp.asarray(value, dtype=dtype)
+        output = apply(value_xp)
+        assert type(output) is type(value_xp)
+        assert output.dtype == value_xp.dtype
+        assert output.device == value_xp.device
+        np.testing.assert_allclose(
+            as_ndarray(output), apply_numpy(value), rtol=rtol, atol=rtol
+        )
+
+        if xp.__name__ == "jax.numpy":
+            import jax  # noqa: PLC0415
+
+            np.testing.assert_allclose(
+                as_ndarray(jax.jit(apply)(value_xp)),
+                as_ndarray(output),
+                rtol=rtol,
+                atol=rtol,
+            )
+
+    if is_numpy_namespace(xp):
+        return
+
+    output = gradient(apply, xp.asarray(values, dtype=dtype), xp)
+    if rtol < 1e-6:
+        expected = finite_difference(apply_numpy, values, 1e-6)
+        np.testing.assert_allclose(output, expected, rtol=1e-4, atol=1e-4)
+    assert not np.any(np.isnan(output))
+    if check_edge_gradient:
+        output = gradient(apply, xp.asarray(edges, dtype=dtype), xp)
+        assert not np.any(np.isnan(output))
+
+
+def assert_backend_consistency(
+    snippet: str, xp: ModuleType, check_edge_gradient: bool = True
+) -> None:
+    """
+    Assert that the given *CLF* snippet is executed consistently for the given array
+    namespace.
+    """
+    process_list = snippet_to_process_list(snippet)
+    assert process_list is not None
+    assert_backend_consistency_for_process_list(
+        process_list, xp, check_edge_gradient=check_edge_gradient
+    )
 
 
 def rgb_sample_iter(

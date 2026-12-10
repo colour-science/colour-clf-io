@@ -7,10 +7,13 @@ __maintainer__ = "Colour Developers"
 __email__ = "colour-developers@colour-science.org"
 __status__ = "Production"
 
+from types import ModuleType
+
 import numpy as np
 import pytest
 
 from colour_clf_io.tests.processing.test_common import (
+    assert_backend_consistency,
     assert_batch_consistency,
     assert_ocio_consistency,
     rgb_sample_iter,
@@ -174,3 +177,23 @@ class TestASC_CDL:
         </ASC_CDL>
         """
         assert_snippet_consistency(example)
+
+    @pytest.mark.parametrize("style", ["Fwd", "Rev", "FwdNoClamp", "RevNoClamp"])
+    def test_array_api(self, xp: ModuleType, style: str) -> None:
+        """
+        Test that the execution is consistent across array backends.
+        """
+
+        example = f"""
+        <ASC_CDL inBitDepth="16f" outBitDepth="16f" style="{style}">
+            <SOPNode>
+                <Slope>1.0 1.0 0.9</Slope>
+                <Offset>-0.03 -0.02 0.0</Offset>
+                <Power>1.25 1.0 0.8</Power>
+            </SOPNode>
+            <SatNode>
+                <Saturation>1.7</Saturation>
+            </SatNode>
+        </ASC_CDL>
+        """
+        assert_backend_consistency(example, xp)

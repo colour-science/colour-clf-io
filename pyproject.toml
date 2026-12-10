@@ -52,6 +52,10 @@ dependencies = [
 processing = [
     "colour-science>=0.4.7",
 ]
+array-api = [
+    "array-api-compat>=1,<2",
+    "array-api-extra>=0.7,<1",
+]
 docs = [
     "biblib-simple",
     "pydata-sphinx-theme",
@@ -62,9 +66,17 @@ docs = [
 
 [tool.uv]
 package = true
+conflicts = [[{ group = "jax" }, { group = "torch" }]]
 
 [tool.uv.sources]
-colour-science = { git = "https://github.com/colour-science/colour.git", branch = "feature/array-api-review" }
+colour-science = { git = "https://github.com/colour-science/colour.git", branch = "develop" }
+# The default *Linux* wheels bundle *CUDA*, which is several GB.
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [dependency-groups]
 dev = [
@@ -85,6 +97,8 @@ dev = [
     "lxml-stubs",
     "opencolorio>=2,<3; python_version < '3.15'",
 ]
+jax = ["jax>=0.4,<1"]
+torch = ["torch>=2,<3"]
 
 [build-system]
 requires = ["hatchling"]
